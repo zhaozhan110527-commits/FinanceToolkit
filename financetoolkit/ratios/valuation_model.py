@@ -1544,7 +1544,7 @@ def get_dividend_events(
                 values[current] = float(expected and not paid_months[current])
             elif not expected:
                 values[current] = 0.0
-            elif current > 0 and prices[current - 1] > 0:
+            elif pd.notna(prices[current - 1]) and prices[current - 1] > 0:
                 values[current] = dividends[before[-1]] / prices[current - 1]
 
         events[ticker] = values

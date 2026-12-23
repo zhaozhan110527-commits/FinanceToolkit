@@ -590,6 +590,18 @@ def test_firm_age_and_revenue_growth_rank():
     assert rank["2020"].isna().all()
 
 
+def test_expected_dividend_yield_with_missing_previous_close():
+    dividends = pd.DataFrame({"A": [1.0, 1.0, 1.0, 0.0]})
+    prices = pd.DataFrame({"A": [50.0, pd.NA, 40.0, 45.0]})
+
+    result = valuation_model.get_dividend_events(
+        dividends, prices, method="expected_yield"
+    )
+
+    assert np.isnan(result.loc[2, "A"])
+    assert result.loc[3, "A"] == pytest.approx(1 / 40)
+
+
 def test_dividend_events_follow_the_payment_rhythm():
     months = pd.period_range("2020-01", periods=30, freq="M")
     dividends = pd.Series(0.0, index=months)
