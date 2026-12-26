@@ -3473,3 +3473,23 @@ def test_custom_ratio_formula_with_substring_line_item_names(ratios_module):
         )
         values = result.xs("Substring Ratio", level=1)
         assert values.notna().any().any()
+
+
+def test_custom_ratios_evaluate_dependency_chains_in_any_order(ratios_module):
+    # A custom ratio may build on another custom ratio. Defining the chain
+    # back to front must still evaluate each level after the one it uses,
+    # instead of reading the still-empty row and silently returning NaN.
+    result = copy.deepcopy(ratios_module).collect_custom_ratios(
+        custom_ratios_dict={
+            "Level Three": "Level Two + 1",
+            "Level Two": "Level One + 1",
+            "Level One": "Revenue / Revenue",
+        }
+    )
+
+    for name, expected in [("Level One", 1), ("Level Two", 2), ("Level Three", 3)]:
+        values = result.xs(name, level=1)
+        assert values.notna().any().any()
+        assert (
+            (values.dropna(how="all").dropna(axis=1, how="all") == expected).all().all()
+        )

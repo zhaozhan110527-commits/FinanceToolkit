@@ -1162,18 +1162,8 @@ class Ratios:
             ~total_financials.index.duplicated(keep="first")
         ]
 
-        formula_dict = {}
-        for name, formula in custom_ratios_dict.items():
-            # Reordered so a formula depending on another is evaluated after it.
-            for sub_name, sub_formula in custom_ratios_dict.items():
-                if sub_name in formula:
-                    formula_dict[sub_name] = sub_formula
-
-            if name not in formula_dict:
-                formula_dict[name] = formula
-
-        for name, formula in formula_dict.items():
-            formula_names = formula
+        def formula_sections(formula: str) -> list[str]:
+            names = formula
 
             for operator in [
                 "+",
@@ -1192,15 +1182,39 @@ class Ratios:
                 "(",
                 ")",
             ]:
-                formula_names = formula_names.replace(operator, "SPLIT")
+                names = names.replace(operator, "SPLIT")
 
-            formula_names = formula_names.split("SPLIT")
-
-            formula_names = [
-                clean_name
-                for clean_name in formula_names
-                if clean_name not in ["", " "]
+            return [
+                clean_name.strip()
+                for clean_name in names.split("SPLIT")
+                if clean_name.strip()
             ]
+
+        # Order the formulas so each one is evaluated after every custom
+        # ratio it builds on, however deep the chain and whatever order the
+        # dictionary defines them in. A dependency is a whole formula
+        # section, so a name that is merely a substring of a line item does
+        # not create one. Cycles keep their definition order and read the
+        # still-empty row, as before.
+        formula_dict = {}
+        visiting = set()
+
+        def visit(name: str) -> None:
+            if name in formula_dict or name in visiting:
+                return
+
+            visiting.add(name)
+            for dependency in formula_sections(custom_ratios_dict[name]):
+                if dependency != name and dependency in custom_ratios_dict:
+                    visit(dependency)
+            visiting.discard(name)
+            formula_dict[name] = custom_ratios_dict[name]
+
+        for name in custom_ratios_dict:
+            visit(name)
+
+        for name, formula in formula_dict.items():
+            formula_names = formula_sections(formula)
 
             formula_adjusted = formula
 
